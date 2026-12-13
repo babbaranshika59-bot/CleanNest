@@ -70,6 +70,7 @@ Unknown paths show a 404 page. Visiting a protected page while logged out redire
 * **JavaScript, HTML5, CSS3** – plain CSS, no UI library
 * **Vite** – dev server and build tool
 * **Native `fetch()`** – API calls (no Axios)
+* **Vitest + React Testing Library** – automated tests only (not part of the app)
 * **Git & GitHub** – version control and team collaboration
 
 No Tailwind, TypeScript, Bootstrap, Redux or other extra libraries are used.
@@ -83,6 +84,8 @@ No Tailwind, TypeScript, Bootstrap, Redux or other extra libraries are used.
 * **Custom hash-based router** with dynamic route parameters (`:id`), redirects and protected routes (we do not use React Router)
 * Controlled forms with field-level validation
 * Debounced search, filtering, sorting and pagination
+* **Code splitting:** `React.lazy()` + `Suspense` for every page except Home, 404 and 403
+* Accessible modal (focus trap, focus return, `aria-labelledby`), keyboard-navigable tabs, skip link
 
 ## 🗂️ Project Structure
 
@@ -98,7 +101,7 @@ src/
   utils/        constants, validators, bookingRules, format, storage, hash
   config/       navigation
   styles/       plain CSS files
-scripts/        service-layer smoke tests
+  test/         test setup + helpers (tests live next to the code as *.test.js / *.test.jsx)
 ```
 
 ## 🔄 Booking Lifecycle
@@ -121,12 +124,21 @@ pending ──► confirmed ──► completed
 
 Pages never read or write `localStorage` data directly. They call services (`providerService`, `bookingService`, `userService`, `serviceService`, `authService`), which call `apiClient.request()`:
 
-* If `VITE_API_BASE_URL` is set (for example `http://localhost:4000/api`), real `fetch()` calls go to that server.
-* Otherwise, an in-browser **mock REST server** answers, with data stored under `cleannest.db.*` keys in `localStorage`.
+| Mode | When | What happens |
+| --- | --- | --- |
+| **Mock (default)** | `VITE_API_BASE_URL` is empty | **No HTTP request is sent.** `mockServer.js` answers in the browser and keeps data in `localStorage` (`cleannest.db.*`). It only *imitates* a REST API (including a 250 ms delay). |
+| **Real HTTP** | `VITE_API_BASE_URL` is set (see `.env.example`) | Real `fetch()` calls go to that server. **No such server is included in this repository.** |
+
+> CleanNest has **no real backend**. The real-HTTP path exists so one can be connected later, and it is tested with a faked `fetch`.
+
+`apiClient.js` rules (all covered by `apiClient.test.js`):
+
+* Real requests time out after 10 s (`AbortController`). The timer also covers reading the response body, so a server that sends headers and then stalls cannot hang the UI.
+* A successful response must contain valid JSON, otherwise an `ApiError` (502) is raised. List endpoints must return `{ items: [...] }` (`ensureList`).
+* GET requests are retried once on network errors, timeouts and 5xx. POST/PUT/PATCH/DELETE are never retried (a retry could create a duplicate booking).
+* Errors become `ApiError(message, status)`; screens show loading, error (with "Try again"), empty and success states.
 
 Demonstrated patterns: loading, success and error states, a "Try again" retry button, one automatic retry for GET requests, and paginated lists.
-
-```
 
 ### 🔑 Demo accounts
 
@@ -138,6 +150,31 @@ Demonstrated patterns: loading, success and error states, a "Try again" retry bu
 
 You can also register new Customer or Provider accounts on the Sign Up page. Admins cannot self-register.
 
+## 🧪 Automated Tests
+
+```
+npm test               # run all tests once
+npm run test:watch     # re-run on every save
+npm run test:coverage  # tests + coverage summary (text) and an HTML report in coverage/
+```
+
+74 tests in 11 files (Vitest + React Testing Library, jsdom). They cover existing behaviour only:
+
+| File | What it verifies |
+| --- | --- |
+| `utils/validators.test.js` | Login, signup and booking-form validation rules; safe `?next=` redirect |
+| `utils/bookingRules.test.js` | Who may change a booking's status, and who may see it |
+| `services/apiClient.test.js` | Mock vs real mode, GET retry, no POST retry, invalid JSON, network error, timeout, list validation |
+| `services/bookingService.test.js` | Booking creation, duplicate prevention (409), status lifecycle |
+| `hooks/useAsync.test.jsx` | Loading → data / error, reload, ignoring stale responses |
+| `router/ProtectedRoute.test.jsx` | Logged-out → login, wrong role → 403, correct role → page |
+| `pages/LoginPage.test.jsx`, `pages/SignupPage.test.jsx` | Form errors, API errors, successful login / signup |
+| `components/BookingModal.test.jsx` | Booking form validation, creating a booking, duplicate booking message |
+| `context/BookingContext.test.jsx` | Booking status updates per role through the real context |
+| `pages/ProvidersPage.test.jsx` | Loading, error + "Try again", empty state |
+
+Each test starts with an empty `localStorage`, so the mock database is re-seeded every time.
+
 ## ✅ Manual Test Checklist
 
 1. Open `/#/admin` while logged out: you are redirected to login. Log in as Customer: you see the 403 page.
@@ -148,6 +185,28 @@ You can also register new Customer or Provider accounts on the Sign Up page. Adm
 6. As Admin, create, edit and delete a user, provider and category. Deleting a category that still has providers is blocked.
 7. Admin → Developer tools → Simulate network failure, open Providers, see the error state, switch it off and press "Try again".
 8. Resize to about 390 px: the sidebar becomes a tab strip and tables become labelled cards.
+
+## 🚀 Setup, Build & Deployment
+
+**Requirements:** Node.js `^20.19.0` or `>=22.12.0` (Vite 8 needs this; `.nvmrc` says `22`) and npm.
+
+```
+npm ci             # install exactly what package-lock.json says
+npm run dev        # development server
+npm run lint       # ESLint
+npm test           # automated tests
+npm run test:coverage
+npm run build      # production build into dist/
+npm run preview    # serve dist/ locally
+```
+
+**Environment variable (optional):** copy `.env.example` to `.env` and set `VITE_API_BASE_URL` only if a real backend exists. Leave it empty to use the built-in mock server. Vite reads it **at build time**, so rebuild after changing it.
+
+**Hosting:** the app uses `#/` (hash) routes and `base: './'`, so the contents of `dist/` can be uploaded to any static host (GitHub Pages, Netlify, Vercel static) without rewrite rules.
+
+**CI:** `.github/workflows/ci.yml` runs `npm ci`, lint, tests and build on every push / pull request to `main`. It only checks the code; it does not deploy.
+
+**Status:** the project has **not** been deployed from this repository and the workflow has not been run on GitHub by us yet. After you push and host it, open the live link yourself and check the manual checklist above before writing a live URL in your report.
 
 ## 🤝 Collaboration
 
@@ -177,7 +236,7 @@ Shared files (`App.jsx`, `main.jsx`, `utils/constants.js`, `config/navigation.js
 * Service ratings and reviews
 * Real-time provider availability
 * Location-based provider recommendations
-* Automated component and end-to-end tests
+* End-to-end (browser) tests
 
 ## 🎯 Project Objective
 
