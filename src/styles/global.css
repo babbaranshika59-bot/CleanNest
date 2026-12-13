@@ -342,3 +342,40 @@ ul {
     padding: 0 var(--space-4);
   }
 }
+
+/* ── Accessibility helpers ─────────────────────────────────────────────── */
+/* Visible keyboard focus for buttons and links (mouse clicks do not show it). */
+a:focus-visible,
+button:focus-visible,
+[role="tab"]:focus-visible {
+  outline: 3px solid var(--color-primary-400);
+  outline-offset: 2px;
+}
+
+/* "Skip to main content": hidden until a keyboard user tabs to it. */
+.skip-link {
+  position: absolute;
+  top: -48px;
+  left: 8px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-600);
+  color: #fff;
+  font-weight: 600;
+  transition: top var(--transition);
+}
+.skip-link:focus {
+  top: 8px;
+}
+
+main:focus,
+.modal:focus {
+  outline: none;
+}
+
+/* Safety net: wide content can never create a sideways page scroll.
+   "clip" (unlike "hidden") does not turn <body> into a scroll container, so sticky headers keep working. */
+body {
+  overflow-x: clip;
+}

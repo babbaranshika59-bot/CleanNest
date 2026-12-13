@@ -716,6 +716,11 @@
     justify-content: space-between;
     gap: 12px;
     text-align: right;
+    overflow-wrap: anywhere; /* long emails / names wrap instead of widening the card */
+  }
+
+  .data-table td > * {
+    min-width: 0;
   }
 
   .data-table td::before {
@@ -723,6 +728,7 @@
     font-weight: 600;
     color: var(--color-text-muted);
     text-align: left;
+    flex-shrink: 0;
   }
 
   .col-actions {
@@ -809,11 +815,15 @@
   }
 }
 
-.table-link,
-.data-table td:first-child {
+.table-link {
   white-space: nowrap;
 }
 
-.data-table td:nth-child(4) {
-  white-space: nowrap;
+/* Keep first/4th table columns on one line only on wide screens.
+   On phones the table becomes cards and long text must be allowed to wrap. */
+@media (min-width: 761px) {
+  .data-table td:first-child,
+  .data-table td:nth-child(4) {
+    white-space: nowrap;
+  }
 }
