@@ -55,24 +55,19 @@ export function NotificationProvider({ children }) {
   const mine = useMemo(() => stored.filter(isMine), [stored, isMine]);
   const unreadCount = mine.filter((n) => !n.read).length;
 
-  const markRead = (id) => setStored((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
-  const markAllRead = () => setStored((prev) => prev.map((n) => (isMine(n) ? { ...n, read: true } : n)));
-  const clearMine = () => setStored((prev) => prev.filter((n) => !isMine(n)));
+  const markRead = useCallback((id) => setStored((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n))), [setStored]);
+  const markAllRead = useCallback(() => setStored((prev) => prev.map((n) => (isMine(n) ? { ...n, read: true } : n))), [setStored, isMine]);
+  const clearMine = useCallback(() => setStored((prev) => prev.filter((n) => !isMine(n))), [setStored, isMine]);
+  const success = useCallback((m) => toast(m, "success"), [toast]);
+  const error = useCallback((m) => toast(m, "error"), [toast]);
+  const info = useCallback((m) => toast(m, "info"), [toast]);
 
-  const value = {
-    toasts,
-    toast,
-    success: (m) => toast(m, "success"),
-    error: (m) => toast(m, "error"),
-    info: (m) => toast(m, "info"),
-    dismissToast,
-    notify,
-    notifications: mine,
-    unreadCount,
-    markRead,
-    markAllRead,
-    clearMine,
-  };
+  // useMemo: the context value keeps the same identity until something it contains really changes,
+  // so components that only call toast()/notify() are not re-rendered on every provider render.
+  const value = useMemo(
+    () => ({ toasts, toast, success, error, info, dismissToast, notify, notifications: mine, unreadCount, markRead, markAllRead, clearMine }),
+    [toasts, toast, success, error, info, dismissToast, notify, mine, unreadCount, markRead, markAllRead, clearMine]
+  );
   return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
 }
 

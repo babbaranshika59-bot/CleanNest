@@ -87,3 +87,32 @@ export function validateBookingEdit(f) {
   if (f.price === "" || Number(f.price) <= 0) e.price = "Enter a price greater than 0.";
   return e;
 }
+
+// ── Auth forms (moved out of the page components so they can be unit-tested) ──
+export function validateLogin({ email, password }) {
+  const e = {};
+  if (!email?.trim()) e.email = "Email is required.";
+  else if (!isEmail(email)) e.email = "Enter a valid email.";
+  if (!password) e.password = "Password is required.";
+  return e;
+}
+
+export function validateSignup(f) {
+  const e = {};
+  if (!f.name?.trim()) e.name = "Name is required.";
+  if (!f.email?.trim()) e.email = "Email is required.";
+  else if (!isEmail(f.email)) e.email = "Enter a valid email.";
+  if (!f.password) e.password = "Password is required.";
+  else if (f.password.length < 6) e.password = "Use at least 6 characters.";
+  if (f.confirm !== f.password) e.confirm = "Passwords do not match.";
+  if (f.role === "provider") {
+    if (!f.businessName?.trim()) e.businessName = "Business name is required.";
+    if (!f.category) e.category = "Select your service category.";
+    if (!f.location?.trim()) e.location = "Enter your service location.";
+  }
+  return e;
+}
+
+// Only allow in-app paths ("/customer/bookings") as a post-login target. Blocks "//evil.com"
+// and full URLs so the ?next= parameter can't be used to redirect users to another website.
+export const safeNextPath = (next) => (next && next.startsWith("/") && !next.startsWith("//") ? next : null);

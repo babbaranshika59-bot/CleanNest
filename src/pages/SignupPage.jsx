@@ -8,28 +8,12 @@ import { useCategories } from "../hooks/useProviderSearch.js";
 import { useFormState } from "../hooks/useFormState.js";
 import { Redirect, useRouter } from "../router/Router.jsx";
 import { dashboardPathFor } from "../utils/constants.js";
-import { isEmail } from "../utils/validators.js";
+import { safeNextPath, validateSignup } from "../utils/validators.js";
 
 const ROLE_OPTIONS = [
   { value: "customer", label: "Book home services (Customer)" },
   { value: "provider", label: "Offer my services (Service Provider)" },
 ];
-
-const validate = (f) => {
-  const e = {};
-  if (!f.name.trim()) e.name = "Name is required.";
-  if (!f.email.trim()) e.email = "Email is required.";
-  else if (!isEmail(f.email)) e.email = "Enter a valid email.";
-  if (!f.password) e.password = "Password is required.";
-  else if (f.password.length < 6) e.password = "Use at least 6 characters.";
-  if (f.confirm !== f.password) e.confirm = "Passwords do not match.";
-  if (f.role === "provider") {
-    if (!f.businessName.trim()) e.businessName = "Business name is required.";
-    if (!f.category) e.category = "Select your service category.";
-    if (!f.location.trim()) e.location = "Enter your service location.";
-  }
-  return e;
-};
 
 export default function SignupPage() {
   const { user, signup } = useAuth();
@@ -38,7 +22,7 @@ export default function SignupPage() {
   const { categories } = useCategories();
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const form = useFormState({ role: "customer", name: "", email: "", password: "", confirm: "", businessName: "", category: "", location: "" }, validate);
+  const form = useFormState({ role: "customer", name: "", email: "", password: "", confirm: "", businessName: "", category: "", location: "" }, validateSignup);
   const next = query.get("next");
 
   useEffect(() => {
@@ -56,7 +40,7 @@ export default function SignupPage() {
     const result = await signup({ role: v.role, name: v.name.trim(), email: v.email.trim(), password: v.password, businessName: v.businessName, category: v.category, location: v.location });
     if (result.ok) {
       success(`Welcome to CleanNest, ${result.user.name.split(" ")[0]}!`);
-      const safe = next && next.startsWith("/") && !next.startsWith("//") && v.role === "customer" ? next : null;
+      const safe = v.role === "customer" ? safeNextPath(next) : null;
       navigate(safe || dashboardPathFor(result.user.role), { replace: true });
     } else {
       setSubmitting(false);

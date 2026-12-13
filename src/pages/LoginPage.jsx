@@ -6,10 +6,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { Redirect, useRouter } from "../router/Router.jsx";
 import { DEMO_ACCOUNTS } from "../services/seedData.js";
 import { dashboardPathFor } from "../utils/constants.js";
-import { isEmail } from "../utils/validators.js";
-
-// Only allow in-app paths as post-login targets.
-const safeNext = (next) => (next && next.startsWith("/") && !next.startsWith("//") ? next : null);
+import { safeNextPath, validateLogin } from "../utils/validators.js";
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -19,7 +16,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const next = safeNext(query.get("next"));
+  const next = safeNextPath(query.get("next"));
 
   useEffect(() => {
     document.title = "Log in — CleanNest";
@@ -28,10 +25,7 @@ export default function LoginPage() {
   if (user && !submitting) return <Redirect to={next || dashboardPathFor(user.role)} />;
 
   const validate = () => {
-    const e = {};
-    if (!email.trim()) e.email = "Email is required.";
-    else if (!isEmail(email)) e.email = "Enter a valid email.";
-    if (!password) e.password = "Password is required.";
+    const e = validateLogin({ email, password });
     setErrors(e);
     return Object.keys(e).length === 0;
   };

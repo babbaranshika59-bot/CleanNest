@@ -3,7 +3,6 @@ import { bookingService } from "../services/bookingService.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useNotifications } from "./NotificationContext.jsx";
 import { allowedTransitions, canDeleteBooking, canEditBooking, canViewBooking } from "../utils/bookingRules.js";
-import { STATUS_LABELS } from "../utils/constants.js";
 
 const BookingContext = createContext(null);
 
@@ -43,12 +42,16 @@ export function BookingProvider({ children }) {
 
   const bookings = useMemo(() => allBookings.filter((b) => canViewBooking(b, user)), [allBookings, user]);
   const getBooking = useCallback((id) => bookings.find((b) => b.id === id) || null, [bookings]);
-  const replace = (updated) => setAllBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+  // Stable helpers (useCallback) so the action callbacks below can list honest dependencies.
+  const replace = useCallback((updated) => setAllBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b))), []);
 
-  const fail = (err) => {
-    toast(err.message || "Something went wrong.", "error");
-    return { ok: false, error: err.message || "Something went wrong." };
-  };
+  const fail = useCallback(
+    (err) => {
+      toast(err.message || "Something went wrong.", "error");
+      return { ok: false, error: err.message || "Something went wrong." };
+    },
+    [toast]
+  );
 
   const createBooking = useCallback(
     async (form, provider) => {
@@ -79,8 +82,7 @@ export function BookingProvider({ children }) {
         submitting.current = false;
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, toast, notify]
+    [user, toast, notify, fail]
   );
 
   const updateStatus = useCallback(
@@ -92,7 +94,6 @@ export function BookingProvider({ children }) {
       try {
         const updated = await bookingService.updateStatus(id, nextStatus);
         replace(updated);
-        const label = STATUS_LABELS[nextStatus].toLowerCase();
         const verb = { confirmed: "accepted", rejected: "rejected", completed: "marked as completed", cancelled: "cancelled" }[nextStatus];
         toast(`Booking ${id} ${verb}.`, "success");
         const actorIsCustomer = user.role === "customer";
@@ -101,14 +102,12 @@ export function BookingProvider({ children }) {
         } else {
           notify({ to: { userId: updated.customerId }, type: nextStatus === "rejected" || nextStatus === "cancelled" ? "warning" : "success", message: `Your booking ${id} was ${verb} by ${user.role === "admin" ? "an admin" : updated.providerName}.`, link: `/customer/bookings/${id}` });
         }
-        void label;
         return { ok: true, booking: updated };
       } catch (err) {
         return fail(err);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allBookings, user, toast, notify]
+    [allBookings, user, toast, notify, fail, replace]
   );
 
   const updateBooking = useCallback(
@@ -124,8 +123,7 @@ export function BookingProvider({ children }) {
         return fail(err);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, toast, notify]
+    [user, toast, notify, fail, replace]
   );
 
   const deleteBooking = useCallback(
@@ -140,8 +138,7 @@ export function BookingProvider({ children }) {
         return fail(err);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, toast]
+    [user, toast, fail]
   );
 
   const value = useMemo(
