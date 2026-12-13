@@ -1,6 +1,8 @@
+import { lazy, Suspense, useRef } from "react";
 import { RouterProvider, useRouter } from "./router/Router.jsx";
 import { ParamsContext } from "./router/ParamsContext.js";
 import { matchPath } from "./router/matchPath.js";
+import { LoadingState } from "./components/ui/States.jsx";
 import ProtectedRoute from "./router/ProtectedRoute.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { FavoritesProvider } from "./context/FavoritesContext.jsx";
@@ -10,28 +12,29 @@ import Navbar from "./components/Navbar.jsx";
 import Footer from "./components/Footer.jsx";
 import ToastContainer from "./components/ui/ToastContainer.jsx";
 import HomePage from "./pages/HomePage.jsx";
-import ServicesPage from "./pages/ServicesPage.jsx";
-import ProvidersPage from "./pages/ProvidersPage.jsx";
-import ProviderDetailPage from "./pages/ProviderDetailPage.jsx";
-import HowItWorksPage from "./pages/HowItWorksPage.jsx";
-import AboutPage from "./pages/AboutPage.jsx";
-import LoginPage from "./pages/LoginPage.jsx";
-import SignupPage from "./pages/SignupPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 import UnauthorizedPage from "./pages/UnauthorizedPage.jsx";
-import BookingDetailsPage from "./pages/BookingDetailsPage.jsx";
-import CustomerDashboardPage from "./pages/customer/CustomerDashboardPage.jsx";
-import MyBookingsPage from "./pages/customer/MyBookingsPage.jsx";
-import CustomerProfilePage from "./pages/customer/CustomerProfilePage.jsx";
-import ProviderDashboardPage from "./pages/provider/ProviderDashboardPage.jsx";
-import ProviderBookingsPage from "./pages/provider/ProviderBookingsPage.jsx";
-import ProviderProfilePage from "./pages/provider/ProviderProfilePage.jsx";
-import AdminDashboardPage from "./pages/admin/AdminDashboardPage.jsx";
-import AdminUsersPage from "./pages/admin/AdminUsersPage.jsx";
-import AdminProvidersPage from "./pages/admin/AdminProvidersPage.jsx";
-import AdminServicesPage from "./pages/admin/AdminServicesPage.jsx";
-import AdminBookingsPage from "./pages/admin/AdminBookingsPage.jsx";
 
+// Code splitting: every page except Home / 404 / 403 is downloaded only when first visited.
+const ServicesPage = lazy(() => import("./pages/ServicesPage.jsx"));
+const ProvidersPage = lazy(() => import("./pages/ProvidersPage.jsx"));
+const ProviderDetailPage = lazy(() => import("./pages/ProviderDetailPage.jsx"));
+const HowItWorksPage = lazy(() => import("./pages/HowItWorksPage.jsx"));
+const AboutPage = lazy(() => import("./pages/AboutPage.jsx"));
+const LoginPage = lazy(() => import("./pages/LoginPage.jsx"));
+const SignupPage = lazy(() => import("./pages/SignupPage.jsx"));
+const BookingDetailsPage = lazy(() => import("./pages/BookingDetailsPage.jsx"));
+const CustomerDashboardPage = lazy(() => import("./pages/customer/CustomerDashboardPage.jsx"));
+const MyBookingsPage = lazy(() => import("./pages/customer/MyBookingsPage.jsx"));
+const CustomerProfilePage = lazy(() => import("./pages/customer/CustomerProfilePage.jsx"));
+const ProviderDashboardPage = lazy(() => import("./pages/provider/ProviderDashboardPage.jsx"));
+const ProviderBookingsPage = lazy(() => import("./pages/provider/ProviderBookingsPage.jsx"));
+const ProviderProfilePage = lazy(() => import("./pages/provider/ProviderProfilePage.jsx"));
+const AdminDashboardPage = lazy(() => import("./pages/admin/AdminDashboardPage.jsx"));
+const AdminUsersPage = lazy(() => import("./pages/admin/AdminUsersPage.jsx"));
+const AdminProvidersPage = lazy(() => import("./pages/admin/AdminProvidersPage.jsx"));
+const AdminServicesPage = lazy(() => import("./pages/admin/AdminServicesPage.jsx"));
+const AdminBookingsPage = lazy(() => import("./pages/admin/AdminBookingsPage.jsx"));
 const CUSTOMER = ["customer"];
 const PROVIDER = ["provider"];
 const ADMIN = ["admin"];
@@ -82,9 +85,12 @@ function Routes() {
   if (!match) return <NotFoundPage />;
   const { route, params } = match;
   const Page = route.component;
+  // Suspense shows a fallback while a lazy page's JavaScript is being downloaded.
   const page = (
     <ParamsContext.Provider value={params}>
-      <Page />
+      <Suspense fallback={<LoadingState label="Loading page…" fullPage />}>
+        <Page />
+      </Suspense>
     </ParamsContext.Provider>
   );
   return route.roles ? <ProtectedRoute roles={route.roles}>{page}</ProtectedRoute> : page;
@@ -92,10 +98,15 @@ function Routes() {
 
 function Shell() {
   const match = useMatch();
+  const mainRef = useRef(null);
   return (
     <>
+      {/* Keyboard users can jump past the navbar. A button (not #anchor) because #… is our router. */}
+      <button type="button" className="skip-link" onClick={() => mainRef.current?.focus()}>
+        Skip to main content
+      </button>
       <Navbar />
-      <main>
+      <main id="main-content" ref={mainRef} tabIndex={-1}>
         <Routes />
       </main>
       {!match?.route.dashboard && <Footer />}
